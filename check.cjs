@@ -18,6 +18,8 @@ fs.writeFileSync('/tmp/goat'+width+step+'.png',Buffer.from((await call('Page.cap
 if(!step)await run('start();for(let i=0;i<480;i++)update(.01);keys.add("Space");keys.add("ArrowRight");[W,H,mode,mugs.length]')
 }
 await run('keys.delete("ArrowRight");for(let i=0;i<3000&&mode==="play";i++)update(.01);[score,lives,mode]');
+await new Promise(r=>setTimeout(r,300));
+fs.writeFileSync('/tmp/goat'+width+'end.png',Buffer.from((await call('Page.captureScreenshot')).data,'base64'));
 await run('action();pause();pause();[mode,lives,score]')
 }
 p.kill()
