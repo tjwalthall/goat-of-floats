@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <title>The Goat of Floats</title>
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+html,body{overscroll-behavior:none;overflow:hidden;-webkit-text-size-adjust:100%}
 body{margin:0;background:#100302;overflow:hidden;color:#fff4d3;font:bold 15px monospace}
-main{position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column;align-items:center}
+main{position:fixed;top:0;left:0;width:100%;height:100%;height:100dvh;transform-origin:0 0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);display:flex;flex-direction:column;align-items:center}
 canvas{display:block;width:100%;min-height:0;flex:1;cursor:pointer}
 nav{display:none;width:100%;padding:10px 5% 16px;gap:12px;background:#200706}
-button{font:inherit;font-size:22px;color:inherit;background:linear-gradient(#ae7042,#552314 44%,#2e0905 47%,#692212);border:2px solid #ffbd57;border-radius:10px;box-shadow:0 5px #932919;width:23%;height:clamp(48px,9vh,84px)}
+button{font:inherit;font-size:22px;color:inherit;background:linear-gradient(#ae7042,#552314 44%,#2e0905 47%,#692212);border:2px solid #ffbd57;border-radius:10px;box-shadow:0 5px #932919;width:23%;height:clamp(48px,9dvh,84px)}
 button:last-child{margin-left:auto;width:38%;background:linear-gradient(#ff9e20,#df370c 44%,#a11508 47%,#ef490b)}
 button.on{transform:translateY(4px);background:#fb8716;box-shadow:none}
 @media(pointer:coarse) and (orientation:portrait){body.active nav{display:flex}}
 @media(pointer:coarse) and (orientation:landscape){body.active nav{display:flex;position:absolute;bottom:0;background:none;pointer-events:none;padding:0 2% 12px}button,button:last-child{pointer-events:auto;width:11%;opacity:.8}}
 </style>
 <main><canvas aria-label="The Goat of Floats. Move with arrow keys, fire with space, pause with P."></canvas><nav><button data-key="ArrowLeft">◀</button><button data-key="ArrowRight">▶</button><button data-key="Space">FIRE</button></nav></main>
-<script src="sprites.js"></script><script src="game.js"></script></html>
+<script src="sprites.js"></script><script src="game.js?v=mobile2"></script></html>

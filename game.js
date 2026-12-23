@@ -1,18 +1,32 @@
 'use strict';
 const canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
 const touch=matchMedia('(pointer:coarse)').matches;
-let W,H,S,mode='title',time=0,age=0,score=0,best=0,wave,lives,x,v,walk,lean,cool,shield,next,served,total,delay,cols,chef,shots,mugs,fx,target;
+let W,H,S,mode='title',time=0,age=0,score=0,best=0,wave,lives,x,v,walk,lean,cool,shield,next,served,total,delay,cols,chef,shots,mugs,fx,target=null;
 try{best=Number(localStorage.goatBest)||0}catch{}
 const keys=new Set(), pointers=new Map(), held=k=>keys.has(k)||[...pointers.values()].includes(k);
 const clamp=(a,b,d)=>Math.max(b,Math.min(d,a)), sin=Math.sin;
 function resize(){
  const old=W||1;
+ if(!canvas.clientWidth||!canvas.clientHeight)return;
  W=canvas.clientWidth;H=canvas.clientHeight;
  const scale=Math.min(devicePixelRatio,2,2048/Math.max(W,H));
  canvas.width=W*scale;canvas.height=H*scale;c.setTransform(scale,0,0,scale,0,0);
  S=Math.min(W/10,H/6.9);
  if(x!=null)x*=W/old;
 }
+// Follow the visible area when iOS changes toolbars or restores a zoomed tab.
+const main=document.querySelector('main');
+function fitScreen(){
+ const vp=window.visualViewport;
+ if(!vp||!touch||!vp.width||!vp.height)return;
+ const scale=vp.scale||1;
+ main.style.width=vp.width*scale+'px';
+ main.style.height=vp.height*scale+'px';
+ main.style.transform='translate('+vp.offsetLeft+'px,'+vp.offsetTop+'px) scale('+(1/scale)+')';
+}
+for(const event of ['resize','scroll'])window.visualViewport?.addEventListener(event,fitScreen);
+addEventListener('pageshow',fitScreen);
+fitScreen();
 new ResizeObserver(resize).observe(canvas);resize();
 function load(name){const i=new Image();i.src='assets/'+name+'.png';return i.decode().then(()=>i)}
 let foam,atlas,can,marquee,endArt;
@@ -182,7 +196,6 @@ function grid(){
  c.moveTo(0,top+t*depth);c.lineTo(W,top+t*depth)
  }
  c.lineWidth=Math.max(1,S*.017);c.shadowColor='#ff6611';c.shadowBlur=5;c.stroke();
- c.fillStyle='#150316cf';c.beginPath();c.ellipse(x,H-S*.29,S*.42,S*.065,0,0,Math.PI*2);c.fill();
  c.restore()
 }
 function scene(){
@@ -239,7 +252,8 @@ function frame(now){
  if(mode==='play')for(let i=0;i<3&&mode==='play';i++)update(dt/3);
  background();if(mode==='title')logo();else scene();requestAnimationFrame(frame)
 }
-function clearControls(){keys.clear();pointers.clear();target=null;document.querySelectorAll('button').forEach(b=>b.className='')}
+let dragId=null;
+function clearControls(){dragId=null;v=0;keys.clear();pointers.clear();target=null;document.querySelectorAll('button').forEach(b=>b.className='')}
 function pause(){clearControls();mode=mode==='play'?'pause':'play'}
 function action(){if(mode==='pause')pause();else if(mode!=='play')start()}
 addEventListener('keydown',e=>{
@@ -250,15 +264,60 @@ addEventListener('keydown',e=>{
  keys.add(k)
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-addEventListener('blur',()=>{clearControls();if(mode==='play')pause()});
-for(let b of document.querySelectorAll('button')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.key);b.className='on'};
- b.onlostpointercapture=e=>{pointers.delete(e.pointerId);b.className=''}
+function suspend(){
+ if(mode==='play')pause();else clearControls()
 }
-canvas.onpointerdown=e=>{
+addEventListener('blur',suspend);
+addEventListener('pagehide',suspend);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
+addEventListener('orientationchange',()=>{clearControls();requestAnimationFrame(fitScreen)});
+addEventListener('resize',()=>{clearControls();fitScreen()});
+
+const buttons=[...document.querySelectorAll('button')];
+function paintButtons(){
+ for(const b of buttons)b.classList.toggle('on',[...pointers.values()].includes(b.dataset.key))
+}
+function point(input){
+ const r=canvas.getBoundingClientRect();
+ return [(input.clientX-r.left)*W/r.width,(input.clientY-r.top)*H/r.height]
+}
+function press(input,id){
  if(mode!=='play')return action();
- if(e.offsetX>W-55&&e.offsetY<55)return pause();
- canvas.setPointerCapture(e.pointerId);target=e.offsetX
+ const key=input.target.dataset.key;
+ if(key){pointers.set(id,key);paintButtons();return}
+ if(input.target!==canvas)return;
+ const [px,py]=point(input);
+ if(px>W-55&&py<55)return pause();
+ if(dragId===null){dragId=id;target=px}
+}
+function release(id){
+ if(dragId===id){dragId=null;target=null}
+ if(pointers.delete(id))paintButtons()
+}
+// Touch identifiers are independent of pointer IDs. Reconcile against every
+// live touch list so an interrupted press cannot survive into the next tap.
+function handleTouch(e){
+ if(e.cancelable)e.preventDefault();
+ const live=new Set(Array.from(e.touches,t=>t.identifier));
+ for(const id of pointers.keys())if(typeof id==='number'&&!live.has(id))release(id);
+ if(typeof dragId==='number'&&!live.has(dragId))release(dragId);
+ for(const t of e.changedTouches){
+ if(e.type==='touchstart')press(t,t.identifier);
+ else if(e.type==='touchmove'){
+ if(t.identifier===dragId)target=point(t)[0];
+ }else release(t.identifier)
+ }
+}
+for(const type of ['touchstart','touchmove','touchend','touchcancel'])
+ document.addEventListener(type,handleTouch,{passive:false,capture:true});
+for(const type of ['gesturestart','gesturechange','gestureend'])
+ document.addEventListener(type,e=>e.preventDefault(),{passive:false});
+main.onpointerdown=e=>{
+ if(e.pointerType==='touch'||e.button!==0)return;
+ e.target.setPointerCapture(e.pointerId);press(e,'p'+e.pointerId)
 };
-canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)&&target!=null)target=e.offsetX};
-canvas.onlostpointercapture=()=>target=null;
+addEventListener('pointermove',e=>{
+ if(dragId==='p'+e.pointerId)target=point(e)[0]
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+ addEventListener(type,e=>release('p'+e.pointerId),true);
